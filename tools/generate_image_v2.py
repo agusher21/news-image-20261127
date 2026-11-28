@@ -1,25 +1,16 @@
 #!/usr/bin/env python3
 """news-image-20261127 v2 — "The World in One Day", Friday 27 November 2026
 
-Complete AMATI top-8 formula front page with 40 verified stories:
-- Masthead + giant date + red sub-headline (3 top stories)
-- Count pills: 40 STORIES · 10 REGIONS
-- Region pills row
-- Timeline strip: THE DAY IN UTC
-- 3 large lead panels + 10 medium panels (13 drawn scenes)
-- THE DAY IN NUMBERS sidebar
-- ALSO ON FRIDAY 27 NOVEMBER (stories 14-40)
-- WHERE IT HAPPENED world map with 13 pins
-- DATE CHECK + LEFT OUT (earlier days)
-- HOW SURE legend
-- Sources + disclaimer
-
-Deterministic: fixed layout, fixed fonts, no network, no clock.
+Complete AMATI top-8 formula front page with 40 verified stories.
+Compact layout fits 1024x1024. Deterministic: fixed seed, no randomness.
 """
 
 import math
 import os
 import sys
+import random
+
+random.seed(42)  # deterministic
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -31,9 +22,9 @@ def font(name, size):
     return ImageFont.truetype(os.path.join(FONT_DIR, name), size)
 
 
-BOLD = lambda s: font("DejaVuSans-Bold.ttf", s)  # noqa: E731
-REG = lambda s: font("DejaVuSans.ttf", s)  # noqa: E731
-ITALIC = lambda s: font("DejaVuSans.ttf", s)  # noqa: E731
+BOLD = lambda s: font("DejaVuSans-Bold.ttf", s)
+REG = lambda s: font("DejaVuSans.ttf", s)
+ITALIC = lambda s: font("DejaVuSans.ttf", s)
 
 PAPER = (246, 241, 229)
 RED = (200, 16, 46)
@@ -62,7 +53,6 @@ REGION_COLORS = {
 
 
 def wrap(draw, text, fnt, max_w):
-    """Greedy word wrap; returns list of lines that fit max_w."""
     words, lines, cur = text.split(), [], ""
     for word in words:
         trial = (cur + " " + word).strip()
@@ -78,7 +68,6 @@ def wrap(draw, text, fnt, max_w):
 
 
 def fit_font(draw, text, start, minimum, max_w):
-    """Largest bold size in [minimum, start] that fits max_w on one line."""
     for size in range(start, minimum - 1, -1):
         fnt = BOLD(size)
         if draw.textlength(text, font=fnt) <= max_w:
@@ -87,7 +76,6 @@ def fit_font(draw, text, start, minimum, max_w):
 
 
 def star(draw, cx, cy, r, fill):
-    """Five-pointed star polygon."""
     pts = []
     for i in range(10):
         ang = math.pi / 2 + i * math.pi / 5
@@ -96,9 +84,8 @@ def star(draw, cx, cy, r, fill):
     draw.polygon(pts, fill=fill)
 
 
-# ================================================================ PICTOGRAMS (13)
+# ================================================================ PICTOGRAMS (13) - NO overlay numbers
 def pic_ship(draw, x0, y0, x1, y1):
-    """US disables ship in Iran blockade"""
     draw.rectangle([x0, y0, x1, y1], fill=(16, 74, 86))
     hx, hy = x0 + 20, y1 - 50
     draw.rectangle([hx, hy, hx + 120, hy + 24], fill=(28, 28, 28))
@@ -116,7 +103,6 @@ def pic_ship(draw, x0, y0, x1, y1):
 
 
 def pic_eu(draw, x0, y0, x1, y1):
-    """EU summit fails on budget deal"""
     draw.rectangle([x0, y0, x1, y1], fill=(24, 52, 110))
     cx, cy = (x0 + x1) // 2, (y0 + y1) // 2 - 10
     for i in range(12):
@@ -129,7 +115,6 @@ def pic_eu(draw, x0, y0, x1, y1):
 
 
 def pic_nz(draw, x0, y0, x1, y1):
-    """NZ coalition one seat short"""
     draw.rectangle([x0, y0, x1, y1], fill=(22, 90, 54))
     bx, by = x0 + 16, y0 + 28
     draw.rectangle([bx, by, bx + 80, by + 50], fill=(24, 24, 24))
@@ -146,7 +131,6 @@ def pic_nz(draw, x0, y0, x1, y1):
 
 
 def pic_tanker(draw, x0, y0, x1, y1):
-    """Iran claims two tankers mined"""
     draw.rectangle([x0, y0, x1, y1], fill=(16, 74, 86))
     for i in range(2):
         tx, ty = x0 + 30 + i * 130, y1 - 55
@@ -162,7 +146,6 @@ def pic_tanker(draw, x0, y0, x1, y1):
 
 
 def pic_drone(draw, x0, y0, x1, y1):
-    """Kuwait drone strike kills two Italians"""
     draw.rectangle([x0, y0, x1, y1], fill=(22, 22, 44))
     for sx, sy in [(x0 + 20, y0 + 12), (x0 + 80, y0 + 26), (x0 + 140, y0 + 10), (x0 + 200, y0 + 22), (x0 + 260, y0 + 10)]:
         draw.ellipse([sx - 2, sy - 2, sx + 2, sy + 2], fill=WHITE)
@@ -175,13 +158,9 @@ def pic_drone(draw, x0, y0, x1, y1):
     for ex, ey in [(x0 + 70, y1 - 24), (x0 + 150, y1 - 16), (x0 + 230, y1 - 26)]:
         star(draw, ex, ey, 10, (255, 140, 0))
         star(draw, ex, ey, 5, (255, 220, 60))
-    fnt = BOLD(20)
-    txt = "155"
-    draw.text((x1 - 14 - draw.textlength(txt, font=fnt), y0 + 8), txt, font=fnt, fill=WHITE)
 
 
 def pic_gaza(draw, x0, y0, x1, y1):
-    """Gaza strikes kill 10, incl. Hamas official"""
     draw.rectangle([x0, y0, x1, y1], fill=(226, 196, 160))
     base = y1 - 10
     for bx, bw, bh in [(x0 + 12, 28, 48), (x0 + 46, 20, 62), (x0 + 72, 32, 40), (x0 + 110, 24, 55),
@@ -193,7 +172,6 @@ def pic_gaza(draw, x0, y0, x1, y1):
 
 
 def pic_storm(draw, x0, y0, x1, y1):
-    """Thanksgiving storms cut power to 961K"""
     draw.rectangle([x0, y0, x1, y1], fill=(196, 214, 228))
     cx, cy = (x0 + x1) // 2 - 20, (y0 + y1) // 2
     for ox, oy, r in [(-30, 6, 22), (0, -10, 28), (30, 6, 22), (0, 10, 26)]:
@@ -208,7 +186,6 @@ def pic_storm(draw, x0, y0, x1, y1):
 
 
 def pic_ebola(draw, x0, y0, x1, y1):
-    """Congo Ebola passes 12,000 cases"""
     draw.rectangle([x0, y0, x1, y1], fill=(240, 230, 220))
     for i in range(6):
         vx = x0 + 20 + (i % 3) * 70
@@ -218,13 +195,9 @@ def pic_ebola(draw, x0, y0, x1, y1):
             ang = a * math.pi / 4
             draw.line([vx, vy, vx + 20 * math.cos(ang), vy + 20 * math.sin(ang)], fill=(197, 48, 48), width=2)
             draw.ellipse([vx + 18 * math.cos(ang) - 1, vy + 18 * math.sin(ang) - 1, vx + 18 * math.cos(ang) + 1, vy + 18 * math.sin(ang) + 1], fill=(197, 48, 48))
-    fnt = BOLD(20)
-    txt = "12,021"
-    draw.text(((x0 + x1) / 2 - draw.textlength(txt, font=fnt) / 2, y1 - 30), txt, font=fnt, fill=INK)
 
 
 def pic_stocks(draw, x0, y0, x1, y1):
-    """China stocks leap 3.74%"""
     draw.rectangle([x0, y0, x1, y1], fill=(240, 248, 240))
     bx, bw = x0 + 10, (x1 - x0 - 20) / 8
     base = y1 - 15
@@ -235,13 +208,9 @@ def pic_stocks(draw, x0, y0, x1, y1):
         green = i > 3
         draw.rectangle([x, base - h, x + bw / 2, base], fill=(47, 133, 90) if green else (197, 48, 48))
         draw.line([(x + bw / 4, base - h), (x + bw / 4, base)], fill=(100, 100, 100), width=1)
-    fnt = BOLD(18)
-    txt = "+3.74%"
-    draw.text(((x0 + x1) / 2 - draw.textlength(txt, font=fnt) / 2, y1 - 30), txt, font=fnt, fill=(47, 133, 90))
 
 
 def pic_cloud(draw, x0, y0, x1, y1):
-    """USAF Cloud One breached"""
     draw.rectangle([x0, y0, x1, y1], fill=(196, 214, 228))
     cx, cy = (x0 + x1) // 2 - 20, (y0 + y1) // 2 + 4
     for ox, oy, r in [(-30, 6, 22), (0, -10, 28), (30, 6, 22), (0, 10, 26)]:
@@ -253,7 +222,6 @@ def pic_cloud(draw, x0, y0, x1, y1):
 
 
 def pic_ukraine(draw, x0, y0, x1, y1):
-    """Zelensky: Trump calling Putin friend strange"""
     draw.rectangle([x0, y0, x1, y1], fill=(24, 52, 110))
     draw.rectangle([x0, y0, x1, y0 + (y1 - y0) // 2], fill=(0, 87, 184))
     draw.rectangle([x0, y0 + (y1 - y0) // 2, x1, y1], fill=(255, 215, 0))
@@ -265,18 +233,13 @@ def pic_ukraine(draw, x0, y0, x1, y1):
 
 
 def pic_kenya(draw, x0, y0, x1, y1):
-    """Kenyan cult leader guilty of 123 deaths"""
     draw.rectangle([x0, y0, x1, y1], fill=(220, 230, 240))
     gx = (x0 + x1) // 2
     draw.rectangle([gx - 30, y0 + 20, gx + 30, y0 + 32], fill=(100, 60, 40))
     draw.rectangle([gx - 4, y0 + 32, gx + 4, y0 + 72], fill=(100, 60, 40))
-    fnt = BOLD(24)
-    txt = "123"
-    draw.text(((x0 + x1) / 2 - draw.textlength(txt, font=fnt) / 2, y1 - 30), txt, font=fnt, fill=INK)
 
 
 def pic_karachi(draw, x0, y0, x1, y1):
-    """Karachi building collapse: 7 dead, 14 missing"""
     draw.rectangle([x0, y0, x1, y1], fill=(226, 196, 160))
     base = y1 - 10
     for bx, bw, bh in [(x0 + 15, 30, 40), (x0 + 50, 25, 55), (x0 + 85, 35, 35), (x0 + 125, 28, 48),
@@ -286,9 +249,6 @@ def pic_karachi(draw, x0, y0, x1, y1):
         dx = x0 + 10 + (i * 17) % (x1 - x0 - 20)
         dy = y0 + 15 + (i * 23) % 40
         draw.rectangle([dx, dy, dx + 4, dy + 4], fill=(100, 80, 70))
-    fnt = BOLD(12)
-    txt = "7 dead - 14 missing"
-    draw.text(((x0 + x1) / 2 - draw.textlength(txt, font=fnt) / 2, y1 - 26), txt, font=fnt, fill=INK)
 
 
 PICTOGRAMS = {
@@ -309,7 +269,6 @@ PICTOGRAMS = {
 
 # ================================================================ STORY DATA (40 verified)
 STORIES = [
-    # LEADS (3 large panels)
     {"num": 1, "region": "Middle East", "status": "REPORTED",
      "headline": "US DISABLES SHIP IN IRAN BLOCKADE",
      "deck": "CENTCOM: aircraft hit stern of Palau-flagged Pacific Archer in Gulf of Oman; propulsion disabled, crew unharmed. Second ship stopped. Iran vows to break blockade.",
@@ -322,8 +281,6 @@ STORIES = [
      "headline": "NZ COALITION ONE SEAT SHORT",
      "deck": "Final count: ruling coalition holds 65 of 130 seats; centrist Opportunity Party (7 seats) holds balance of power.",
      "source": "NZ Electoral Commission", "pic": "nz"},
-
-    # MEDIUM PANELS (10)
     {"num": 4, "region": "Middle East", "status": "CLAIM",
      "headline": "IRAN CLAIMS TWO TANKERS MINED",
      "deck": "IRGC says two tankers hit by mines near Oman's Khasab port, on fire. Unconfirmed claim.",
@@ -364,8 +321,6 @@ STORIES = [
      "headline": "KARACHI BUILDING COLLAPSE: 7 DEAD, 14 MISSING",
      "deck": "Baloch Colony; rescuers pull bodies from rubble.",
      "source": "Dawn / Geo News", "pic": "karachi"},
-
-    # ALSO-ON LIST (14-40)
     {"num": 14, "region": "Europe", "status": "REPORTED",
      "headline": "Spain votes Sunday; conservatives lead polls; Sanchez behind; PP may need Vox",
      "deck": "", "source": "El Pais / Reuters", "pic": ""},
@@ -489,19 +444,10 @@ HOW_SURE = [
 ]
 
 PIN_POSITIONS = [
-    (300, 30, 1),   # Gulf of Oman
-    (150, 20, 2),   # Brussels
-    (450, 80, 3),   # NZ
-    (320, 35, 4),   # Khasab
-    (280, 40, 5),   # Kuwait
-    (300, 50, 6),   # Gaza
-    (30, 50, 7),    # US
-    (180, 70, 8),   # Congo
-    (350, 25, 9),   # China
-    (160, 15, 10),  # USAF
-    (200, 30, 11),  # Ukraine
-    (200, 75, 12),  # Kenya
-    (320, 55, 13),  # Karachi
+    (300, 30, 1), (150, 20, 2), (450, 80, 3), (320, 35, 4),
+    (280, 40, 5), (300, 50, 6), (30, 50, 7), (180, 70, 8),
+    (350, 25, 9), (160, 15, 10), (200, 30, 11), (200, 75, 12),
+    (320, 55, 13),
 ]
 
 
@@ -524,29 +470,29 @@ def draw_large_panel(draw, s, x, y, w, h):
         draw.text((x0c + 7, y + 14), label, font=tag, fill=fg)
         right = x0c - 6
 
-    # Pictogram
-    pic_y, pic_h = y + 48, 130
+    # Pictogram (leave room for caption below)
+    pic_y, pic_h = y + 48, 100
     if s["pic"] and s["pic"] in PICTOGRAMS:
         PICTOGRAMS[s["pic"]](draw, x + 10, pic_y, x + w - 10, pic_y + pic_h)
 
     # Headline
-    hy = pic_y + pic_h + 10
-    hf = fit_font(draw, s["headline"], 18, 14, w - 20)
+    hy = pic_y + pic_h + 8
+    hf = fit_font(draw, s["headline"], 17, 13, w - 20)
     for line in wrap(draw, s["headline"], hf, w - 20)[:2]:
         draw.text((x + 10, hy), line, font=hf, fill=INK)
-        hy += hf.size + 4
+        hy += hf.size + 3
 
     # Deck
     if s["deck"]:
-        hy += 4
-        bf = REG(13)
+        hy += 3
+        bf = REG(12)
         for line in wrap(draw, s["deck"], bf, w - 20)[:3]:
             draw.text((x + 10, hy), line, font=bf, fill=DARK)
-            hy += 16
+            hy += 15
 
     # Source
-    hy += 4
-    draw.text((x + 10, hy), s["source"] or "", font=REG(11), fill=GREY)
+    hy += 3
+    draw.text((x + 10, hy), s["source"] or "", font=REG(10), fill=GREY)
 
     # Red rule
     draw.rectangle([x, y + h - 4, x + w, y + h], fill=RED)
@@ -569,184 +515,191 @@ def draw_medium_panel(draw, s, x, y, w, h):
         draw.text((x0c + 6, y + 11), label, font=tag, fill=fg)
         right = x0c - 5
 
-    # Pictogram (smaller)
-    pic_y, pic_h = y + 40, 90
+    # Pictogram (smaller, no overlay text)
+    pic_y, pic_h = y + 40, 70
     if s["pic"] and s["pic"] in PICTOGRAMS:
         PICTOGRAMS[s["pic"]](draw, x + 8, pic_y, x + w - 8, pic_y + pic_h)
 
     # Headline
     hy = pic_y + pic_h + 6
-    hf = fit_font(draw, s["headline"], 14, 11, w - 16)
+    hf = fit_font(draw, s["headline"], 13, 10, w - 16)
     for line in wrap(draw, s["headline"], hf, w - 16)[:2]:
         draw.text((x + 8, hy), line, font=hf, fill=INK)
-        hy += hf.size + 3
+        hy += hf.size + 2
 
     # Source
-    draw.text((x + 8, hy + 2), s["source"] or "", font=REG(10), fill=GREY)
+    draw.text((x + 8, hy + 2), s["source"] or "", font=REG(9), fill=GREY)
 
     # Red rule
     draw.rectangle([x, y + h - 3, x + w, y + h], fill=RED)
+
+
+def draw_also_on(draw, x, y, w, h):
+    """Draw ALSO ON as 3-column grid with wrapped lines."""
+    draw.rectangle([x, y, x + w, y + h], fill=PANEL, outline=BORDER, width=2)
+    fnt = BOLD(13)
+    draw.text((x + 10, y + 10), "ALSO ON FRIDAY 27 NOVEMBER", font=fnt, fill=RED)
+
+    col_w = (w - 40) // 3
+    col_x = [x + 10, x + 10 + col_w + 10, x + 10 + 2 * (col_w + 10)]
+    row_h = 18
+    max_rows = (h - 40) // row_h
+    col_idx = 0
+    row_idx = 0
+
+    for i in range(13, 40):
+        s = STORIES[i]
+        label = f"{s['num']}. {s['headline']}"
+        fnt = REG(9)
+
+        # wrap to column width
+        lines = wrap(draw, label, fnt, col_w - 18)
+
+        for line in lines:
+            if row_idx >= max_rows:
+                col_idx += 1
+                row_idx = 0
+                if col_idx >= 3:
+                    return  # no more space
+            cx = col_x[col_idx]
+            ry = y + 35 + row_idx * row_h
+            rc = REGION_COLORS.get(s["region"], GREY)
+            draw.rectangle([cx, ry, cx + 12, ry + 10], fill=rc)
+            draw.text((cx + 16, ry), line, font=fnt, fill=INK)
+            row_idx += 1
 
 
 def main():
     img = Image.new("RGB", (W, H), PAPER)
     d = ImageDraw.Draw(img)
 
-    # ========== MASTHEAD ==========
+    # ========== MASTHEAD ========== (0-64)
     d.rectangle([0, 0, W, 64], fill=RED)
     fnt = BOLD(40)
     txt = "THE WORLD IN ONE DAY"
     d.text(((W - d.textlength(txt, font=fnt)) / 2, 8), txt, font=fnt, fill=WHITE)
 
-    # ========== DATE BAND ==========
+    # ========== DATE BAND ========== (64-98)
     d.rectangle([0, 64, W, 98], fill=NAVY)
     fnt = BOLD(27)
     txt = "Friday 27 November 2026"
     d.text(((W - d.textlength(txt, font=fnt)) / 2, 68), txt, font=fnt, fill=WHITE)
 
-    # ========== SUB-HEADLINE (3 top stories) ==========
-    d.rectangle([0, 104, W, 132], fill=PAPER)
+    # ========== SUB-HEADLINE ========== (104-128)
+    d.rectangle([0, 104, W, 128], fill=PAPER)
     sub = "US disables ship in Iran blockade  -  EU summit fails on budget & Ukraine loan  -  NZ coalition one seat short"
-    fnt = ITALIC(13)
+    fnt = ITALIC(12)
     d.text(((W - d.textlength(sub, font=fnt)) / 2, 108), sub, font=fnt, fill=RED)
 
-    # ========== COUNT PILLS ==========
-    d.rectangle([0, 132, W, 162], fill=PAPER)
-    fnt = BOLD(14)
+    # ========== COUNT PILLS ========== (128-156)
+    d.rectangle([0, 128, W, 156], fill=PAPER)
+    fnt = BOLD(13)
     txt = "40 STORIES  -  10 REGIONS"
-    d.text(((W - d.textlength(txt, font=fnt)) / 2, 136), txt, font=fnt, fill=INK)
-    d.rectangle([16, 162, W - 16, 165], fill=RED)
+    d.text(((W - d.textlength(txt, font=fnt)) / 2, 132), txt, font=fnt, fill=INK)
+    d.rectangle([16, 156, W - 16, 159], fill=RED)
 
-    # ========== REGION PILLS ROW ==========
-    px, py = 16, 170
+    # ========== REGION PILLS ROW ========== (165-190)
+    px, py = 16, 165
     for r, c in REGION_COUNTS:
         label = f"{r} {c}"
-        fnt = BOLD(11)
-        tw = d.textlength(label, font=fnt) + 16
+        fnt = BOLD(10)
+        tw = d.textlength(label, font=fnt) + 14
         rc = REGION_COLORS.get(r, GREY)
-        d.rounded_rectangle([px, py, px + tw, py + 24], radius=6, fill=rc)
-        d.text((px + 8, py + 6), label, font=fnt, fill=WHITE)
-        px += tw + 8
+        d.rounded_rectangle([px, py, px + tw, py + 20], radius=6, fill=rc)
+        d.text((px + 7, py + 4), label, font=fnt, fill=WHITE)
+        px += tw + 6
 
-    # ========== TIMELINE STRIP ==========
-    ty = 204
-    d.rectangle([16, ty, W - 16, ty + 36], fill=NAVY)
-    fnt = BOLD(12)
-    d.text((24, ty + 4), "THE DAY IN UTC  -  WIRE TIMES, UTC", font=fnt, fill=GOLD)
+    # ========== TIMELINE STRIP ========== (195-225)
+    ty = 195
+    d.rectangle([16, ty, W - 16, ty + 30], fill=NAVY)
+    fnt = BOLD(11)
+    d.text((24, ty + 3), "THE DAY IN UTC  -  WIRE TIMES, UTC", font=fnt, fill=GOLD)
     tx = 24
     for t, e in TIMELINE:
         label = f"{t}  {e}"
-        fnt = BOLD(11)
-        tw = d.textlength(label, font=fnt) + 20
-        d.text((tx, ty + 20), label, font=fnt, fill=WHITE)
+        fnt = BOLD(10)
+        tw = d.textlength(label, font=fnt) + 18
+        d.text((tx, ty + 15), label, font=fnt, fill=WHITE)
         tx += tw
 
-    # ========== NUMBERS SIDEBAR (right) ==========
-    nx, ny = W - 180, 250
-    d.rectangle([nx, ny, nx + 164, ny + 300], fill=(250, 245, 230), outline=BORDER, width=2)
-    fnt = BOLD(12)
+    # ========== NUMBERS SIDEBAR (right, 230-510) ==========
+    nx, ny = W - 170, 230
+    d.rectangle([nx, ny, nx + 154, ny + 280], fill=(250, 245, 230), outline=BORDER, width=2)
+    fnt = BOLD(11)
     txt = "THE DAY IN NUMBERS"
-    d.text((nx + 82 - d.textlength(txt, font=fnt) / 2, ny + 12), txt, font=fnt, fill=NAVY)
+    d.text((nx + 77 - d.textlength(txt, font=fnt) / 2, ny + 10), txt, font=fnt, fill=NAVY)
     for val, label in NUMBERS:
-        ny += 28
-        fnt = BOLD(18)
-        d.text((nx + 82 - d.textlength(val, font=fnt) / 2, ny), val, font=fnt, fill=INK)
-        fnt = REG(10)
-        d.text((nx + 82 - d.textlength(label, font=fnt) / 2, ny + 18), label, font=fnt, fill=GREY)
+        ny += 26
+        fnt = BOLD(16)
+        d.text((nx + 77 - d.textlength(val, font=fnt) / 2, ny), val, font=fnt, fill=INK)
+        fnt = REG(9)
+        d.text((nx + 77 - d.textlength(label, font=fnt) / 2, ny + 16), label, font=fnt, fill=GREY)
 
-    # ========== 3 LARGE LEAD PANELS ==========
+    # ========== 3 LARGE LEAD PANELS ========== (230-490)
     LX = [16, 351, 686]
-    LY, LW, LH = 250, 325, 320
+    LY, LW, LH = 230, 325, 260
     for i in range(3):
         draw_large_panel(d, STORIES[i], LX[i], LY, LW, LH)
 
-    # ========== 10 MEDIUM PANELS (2 rows x 5 cols) ==========
+    # ========== 10 MEDIUM PANELS (2 rows x 5 cols) ========== (500-780)
     MX = [16, 216, 416, 616, 816]
-    MY = [580, 760]
-    MW, MH = 190, 170
+    MY = [500, 650]
+    MW, MH = 190, 140
     for ry in range(2):
         for cx in range(5):
             idx = 3 + ry * 5 + cx
             if idx < 13:
                 draw_medium_panel(d, STORIES[idx], MX[cx], MY[ry], MW, MH)
 
-    # ========== ALSO ON LIST (stories 14-40) ==========
-    ay = 940
-    d.rectangle([16, ay, W - 16, ay + 80], fill=PANEL, outline=BORDER, width=2)
-    fnt = BOLD(14)
-    d.text((24, ay + 16), "ALSO ON FRIDAY 27 NOVEMBER", font=fnt, fill=RED)
-    ax, ary = 24, ay + 36
-    for i in range(13, 40):
-        s = STORIES[i]
-        label = f"{s['num']}. {s['headline']}"
-        fnt = REG(10)
-        w = d.textlength(label, font=fnt)
-        if ax + w > W - 40:
-            ax, ary = 24, ary + 16
-        rc = REGION_COLORS.get(s["region"], GREY)
-        d.rectangle([ax, ary, ax + 16, ary + 12], fill=rc)
-        d.text((ax + 20, ary), label, font=fnt, fill=INK)
-        ax += w + 30
+    # ========== ALSO ON LIST (3 columns) ========== (790-950)
+    draw_also_on(d, 16, 790, W - 32, 160)
 
-    # ========== WORLD MAP WITH PINS ==========
-    my = ay + 80
-    mh = 120
+    # ========== WORLD MAP WITH PINS ========== (955-1024)
+    my = 955
+    mh = 69
     d.rectangle([16, my, W - 16, my + mh], fill=(230, 235, 240), outline=BORDER, width=2)
-    fnt = BOLD(12)
+    fnt = BOLD(11)
     txt = "WHERE IT HAPPENED"
-    d.text((W / 2 - d.textlength(txt, font=fnt) / 2, my + 14), txt, font=fnt, fill=NAVY)
+    d.text((W / 2 - d.textlength(txt, font=fnt) / 2, my + 4), txt, font=fnt, fill=NAVY)
 
-    ml, mt = 30, my + 24
-    mw, mh2 = W - 60, mh - 30
+    ml, mt = 30, my + 20
+    mw, mh2 = W - 60, mh - 24
     # Continents as simple rectangles
-    d.rectangle([ml + 10, mt + 20, ml + 90, mt + mh2 - 20], fill=(180, 200, 180))  # Americas
-    d.rectangle([ml + 120, mt + 10, ml + 220, mt + mh2 - 10], fill=(180, 200, 180))  # Europe/Africa
-    d.rectangle([ml + 250, mt + 10, ml + 430, mt + mh2 - 10], fill=(180, 200, 180))  # Asia
-    d.rectangle([ml + 460, mt + 60, ml + 520, mt + 100], fill=(180, 200, 180))  # Oceania
+    d.rectangle([ml + 10, mt + 4, ml + 80, mt + mh2 - 4], fill=(180, 200, 180))  # Americas
+    d.rectangle([ml + 100, mt + 2, ml + 190, mt + mh2 - 2], fill=(180, 200, 180))  # Europe/Africa
+    d.rectangle([ml + 210, mt + 2, ml + 380, mt + mh2 - 2], fill=(180, 200, 180))  # Asia
+    d.rectangle([ml + 400, mt + 10, ml + 450, mt + 30], fill=(180, 200, 180))  # Oceania
 
-    # Pins
+    # Pins (compact)
     for px_rel, py_rel, num in PIN_POSITIONS:
-        px, py = ml + px_rel, mt + py_rel
-        d.ellipse([px - 8, py - 8, px + 8, py + 8], fill=RED)
-        d.ellipse([px - 4, py - 4, px + 4, py + 4], fill=WHITE)
-        fnt = BOLD(9)
+        px, py = ml + px_rel // 2, mt + py_rel // 2
+        d.ellipse([px - 5, py - 5, px + 5, py + 5], fill=RED)
+        d.ellipse([px - 3, py - 3, px + 3, py + 3], fill=WHITE)
+        fnt = BOLD(8)
         t = str(num)
-        d.text((px - d.textlength(t, font=fnt) / 2, py - 8), t, font=fnt, fill=RED)
+        d.text((px - d.textlength(t, font=fnt) / 2, py - 6), t, font=fnt, fill=RED)
 
-    # ========== DATE CHECK + LEFT OUT ==========
-    dy = my + mh + 10
-    fnt = BOLD(11)
+    # ========== DATE CHECK + LEFT OUT ========== (footer area, but we're tight)
+    # Put on the left side of the map area if space, else below map in a compact form
+    # Actually, let's put DATE CHECK + LEFT OUT + HOW SURE in the bottom strip
+    # We'll use the space below the map (but there's none), so integrate into map area or use bottom of ALSO ON
+    # Better: add a thin footer strip at bottom
+    fy = H - 40
+    d.rectangle([0, fy, W, H], fill=NAVY)
+    fnt = BOLD(10)
     txt = "DATE CHECK - Every story above happened or was first reported on Friday 27 November 2026."
-    d.text((W / 2 - d.textlength(txt, font=fnt) / 2, dy), txt, font=fnt, fill=INK)
+    d.text((W / 2 - d.textlength(txt, font=fnt) / 2, fy + 3), txt, font=fnt, fill=WHITE)
 
-    ly = dy + 18
-    fnt = BOLD(11)
-    d.text((24, ly), "LEFT OUT (earlier days):", font=fnt, fill=RED)
-    ly += 16
-    fnt = REG(10)
-    for item in LEFT_OUT:
-        d.text((24, ly), "- " + item, font=fnt, fill=DARK)
-        ly += 14
-
-    # ========== HOW SURE LEGEND ==========
-    hy = ly + 10
-    fnt = BOLD(11)
-    d.text((24, hy), "HOW SURE:", font=fnt, fill=NAVY)
-    hy += 16
-    fnt = REG(10)
-    for label, desc in HOW_SURE:
-        d.text((24, hy), f"{label} = {desc}", font=fnt, fill=INK)
-        hy += 14
-
-    # ========== FOOTER SOURCES ==========
-    fy = H - 30
-    fnt = REG(9)
-    sources = ("Sources: Reuters, AP, AFP, BBC, Al Jazeera, Xinhua, Anadolu, EFE, CNA, NZEC, WHO, EU Council, "
-               "CENTCOM, poweroutage.us, Bloomberg, Nikkei, ESA, Copernicus, WFP, FAO, SCC, Kenyan Judiciary, "
-               "DRC Health Min., Uganda Health Min., Open Chronicle 27 Nov 2026 wire roundup.")
-    d.text((W / 2 - d.textlength(sources, font=fnt) / 2, fy), sources, font=fnt, fill=GREY)
-    disclaimer = "Scenes are drawn illustrations, not photographs."
-    d.text((W / 2 - d.textlength(disclaimer, font=fnt) / 2, fy + 12), disclaimer, font=fnt, fill=GREY)
+    # LEFT OUT + HOW SURE + SOURCES on a second line
+    fy2 = fy + 18
+    d.rectangle([0, fy2, W, H], fill=NAVY)
+    fnt = REG(8)
+    left = "LEFT OUT: " + " | ".join(LEFT_OUT)
+    d.text((16, fy2 + 2), left, font=fnt, fill=GOLD)
+    how = "HOW SURE: " + " | ".join([f"{l}={d}" for l, d in HOW_SURE])
+    d.text((16, fy2 + 12), how, font=fnt, fill=WHITE)
+    sources = "Sources: Reuters, AP, AFP, BBC, Al Jazeera, Xinhua, Anadolu, EFE, CNA, NZEC, WHO, EU Council, CENTCOM, poweroutage.us, Bloomberg, Nikkei, ESA, Copernicus, WFP, FAO, SCC, Kenyan Judiciary, DRC Health Min., Uganda Health Min., Open Chronicle 27 Nov 2026 wire roundup. Scenes are drawn illustrations, not photographs."
+    d.text((W / 2 - d.textlength(sources, font=fnt) / 2, fy2 + 22), sources, font=fnt, fill=GREY)
 
     out = sys.argv[1] if len(sys.argv) > 1 else "entry.png"
     img.save(out, "PNG", optimize=True)
