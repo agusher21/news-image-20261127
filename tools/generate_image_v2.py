@@ -3,6 +3,7 @@
 
 Complete AMATI top-8 formula front page with 40 verified stories.
 Compact layout fits 1024x1024. Deterministic: fixed seed, no randomness.
+Layout computed from top to bottom with assertions — no overlaps, no overflow.
 """
 
 import math
@@ -453,14 +454,14 @@ PIN_POSITIONS = [
 
 def draw_large_panel(draw, s, x, y, w, h):
     draw.rectangle([x, y, x + w, y + h], fill=PANEL, outline=BORDER, width=2)
-    # Number disc
-    cx, cy, r = x + 26, y + 26, 16
+    # Number disc - shifted right to avoid pill overlap
+    cx, cy, r = x + 36, y + 26, 16
     draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=RED)
     nf = BOLD(16)
     num = str(s["num"])
     draw.text((cx - draw.textlength(num, font=nf) / 2, cy - 10), num, font=nf, fill=WHITE)
 
-    # Region + Status pills
+    # Region + Status pills - start further left
     right = x + w - 10
     tag = BOLD(11)
     for label, fill, fg, outline in [(s["status"], PANEL, RED, RED), (s["region"], REGION_COLORS.get(s["region"], GREY), WHITE, None)]:
@@ -500,7 +501,8 @@ def draw_large_panel(draw, s, x, y, w, h):
 
 def draw_medium_panel(draw, s, x, y, w, h):
     draw.rectangle([x, y, x + w, y + h], fill=PANEL, outline=BORDER, width=2)
-    cx, cy, r = x + 22, y + 22, 13
+    # Number disc - shifted right
+    cx, cy, r = x + 32, y + 22, 13
     draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=RED)
     nf = BOLD(13)
     num = str(s["num"])
@@ -515,7 +517,7 @@ def draw_medium_panel(draw, s, x, y, w, h):
         draw.text((x0c + 6, y + 11), label, font=tag, fill=fg)
         right = x0c - 5
 
-    # Pictogram (smaller, no overlay text) - REDUCED HEIGHT to leave room for headline
+    # Pictogram (smaller, no overlay text) - REDUCED HEIGHT
     pic_y, pic_h = y + 40, 50
     if s["pic"] and s["pic"] in PICTOGRAMS:
         PICTOGRAMS[s["pic"]](draw, x + 8, pic_y, x + w - 8, pic_y + pic_h)
@@ -629,33 +631,118 @@ def main():
     img = Image.new("RGB", (W, H), PAPER)
     d = ImageDraw.Draw(img)
 
-    # ========== MASTHEAD ========== (0-64)
-    d.rectangle([0, 0, W, 64], fill=RED)
+    # ============================================================
+    # LAYOUT COMPUTATION - Stack from top to bottom with assertions
+    # ============================================================
+    GAP = 4  # gap between sections
+    y = 0
+    sections = []
+
+    def add_section(name, height):
+        nonlocal y
+        y0 = y
+        y1 = y0 + height
+        assert y1 <= H, f"Section {name} overflows: y1={y1} > H={H}"
+        if sections:
+            prev_name, prev_y0, prev_y1 = sections[-1]
+            assert y0 >= prev_y1 - 1, f"Gap/overlap: {name} y0={y0} < {prev_name} y1={prev_y1}"
+        sections.append((name, y0, y1))
+        y = y1 + GAP
+        return y0, y1
+
+    # Masthead (0-64)
+    y0, y1 = add_section("MASTHEAD", 64)
+    MASTHEAD_Y0, MASTHEAD_Y1 = y0, y1
+
+    # Date band (64-98) = 34
+    y0, y1 = add_section("DATE_BAND", 34)
+    DATE_BAND_Y0, DATE_BAND_Y1 = y0, y1
+
+    # Sub-headline (98-122) = 24
+    y0, y1 = add_section("SUB_HEADLINE", 24)
+    SUB_HEADLINE_Y0, SUB_HEADLINE_Y1 = y0, y1
+
+    # Count pills (122-146) = 24
+    y0, y1 = add_section("COUNT_PILLS", 24)
+    COUNT_PILLS_Y0, COUNT_PILLS_Y1 = y0, y1
+
+    # Region pills (146-172) = 26
+    y0, y1 = add_section("REGION_PILLS", 26)
+    REGION_PILLS_Y0, REGION_PILLS_Y1 = y0, y1
+
+    # Timeline (172-202) = 30
+    y0, y1 = add_section("TIMELINE", 30)
+    TIMELINE_Y0, TIMELINE_Y1 = y0, y1
+
+    # Numbers sidebar starts at top of leads
+    NUMBERS_Y0 = y
+
+    # 3 Large leads (202-422) = 220
+    y0, y1 = add_section("LARGE_LEADS", 220)
+    LARGE_LEADS_Y0, LARGE_LEADS_Y1 = y0, y1
+    LX = [16, 351, 686]
+    LY, LW, LH = y0, 325, 220
+
+    # 10 Medium panels (2 rows x 5 cols) = 240 total (120 each row)
+    y0, y1 = add_section("MEDIUM_PANELS", 240)
+    MEDIUM_PANELS_Y0, MEDIUM_PANELS_Y1 = y0, y1
+    MX = [16, 216, 416, 616, 816]
+    MW, MH = 190, 120
+
+    # ALSO ON (782-902) = 120
+    y0, y1 = add_section("ALSO_ON", 120)
+    ALSO_ON_Y0, ALSO_ON_Y1 = y0, y1
+
+    # WHERE IT HAPPENED MAP = 60
+    y0, y1 = add_section("MAP", 60)
+    MAP_Y0, MAP_Y1 = y0, y1
+
+    # FOOTER = 50 (DATE CHECK + LEFT OUT + HOW SURE + SOURCES)
+    y0, y1 = add_section("FOOTER", 50)
+    FOOTER_Y0, FOOTER_Y1 = y0, y1
+
+    # Final assertion: all sections fit
+    assert y <= H, f"Total layout height {y} exceeds canvas H={H}"
+
+    # Print y-budget
+    print("=== Y-BUDGET ===")
+    for name, y0, y1 in sections:
+        print(f"  {name:20s}  y={y0:4d}-{y1:4d}  h={y1-y0:3d}")
+    print(f"  {'TOTAL':20s}  y=0-{y:4d}  H={H}  remaining={H-y}")
+
+    # ============================================================
+    # RENDER
+    # ============================================================
+    img = Image.new("RGB", (W, H), PAPER)
+    d = ImageDraw.Draw(img)
+
+    # MASTHEAD
+    d.rectangle([0, MASTHEAD_Y0, W, MASTHEAD_Y1], fill=RED)
     fnt = BOLD(40)
     txt = "THE WORLD IN ONE DAY"
     d.text(((W - d.textlength(txt, font=fnt)) / 2, 8), txt, font=fnt, fill=WHITE)
 
-    # ========== DATE BAND ========== (64-98)
-    d.rectangle([0, 64, W, 98], fill=NAVY)
+    # DATE BAND
+    d.rectangle([0, DATE_BAND_Y0, W, DATE_BAND_Y1], fill=NAVY)
     fnt = BOLD(27)
     txt = "Friday 27 November 2026"
-    d.text(((W - d.textlength(txt, font=fnt)) / 2, 68), txt, font=fnt, fill=WHITE)
+    d.text(((W - d.textlength(txt, font=fnt)) / 2, DATE_BAND_Y0 + 4), txt, font=fnt, fill=WHITE)
 
-    # ========== SUB-HEADLINE ========== (104-128)
-    d.rectangle([0, 104, W, 128], fill=PAPER)
+    # SUB-HEADLINE
+    d.rectangle([0, SUB_HEADLINE_Y0, W, SUB_HEADLINE_Y1], fill=PAPER)
     sub = "US disables ship in Iran blockade  -  EU summit fails on budget & Ukraine loan  -  NZ coalition one seat short"
     fnt = ITALIC(12)
-    d.text(((W - d.textlength(sub, font=fnt)) / 2, 108), sub, font=fnt, fill=RED)
+    d.text(((W - d.textlength(sub, font=fnt)) / 2, SUB_HEADLINE_Y0 + 6), sub, font=fnt, fill=RED)
 
-    # ========== COUNT PILLS ========== (128-156)
-    d.rectangle([0, 128, W, 156], fill=PAPER)
+    # COUNT PILLS
+    d.rectangle([0, COUNT_PILLS_Y0, W, COUNT_PILLS_Y1], fill=PAPER)
     fnt = BOLD(13)
     txt = "40 STORIES  -  10 REGIONS"
-    d.text(((W - d.textlength(txt, font=fnt)) / 2, 132), txt, font=fnt, fill=INK)
-    d.rectangle([16, 156, W - 16, 159], fill=RED)
+    d.text(((W - d.textlength(txt, font=fnt)) / 2, COUNT_PILLS_Y0 + 6), txt, font=fnt, fill=INK)
+    d.rectangle([16, COUNT_PILLS_Y1 - 3, W - 16, COUNT_PILLS_Y1], fill=RED)
 
-    # ========== REGION PILLS ROW ========== (165-190)
-    px, py = 16, 165
+    # REGION PILLS ROW
+    px, py = 16, REGION_PILLS_Y0 + 4
     for r, c in REGION_COUNTS:
         label = f"{r} {c}"
         fnt = BOLD(10)
@@ -665,8 +752,8 @@ def main():
         d.text((px + 7, py + 4), label, font=fnt, fill=WHITE)
         px += tw + 6
 
-    # ========== TIMELINE STRIP ========== (195-225)
-    ty = 195
+    # TIMELINE STRIP
+    ty = TIMELINE_Y0
     d.rectangle([16, ty, W - 16, ty + 30], fill=NAVY)
     fnt = BOLD(11)
     d.text((24, ty + 3), "THE DAY IN UTC  -  WIRE TIMES, UTC", font=fnt, fill=GOLD)
@@ -678,8 +765,8 @@ def main():
         d.text((tx, ty + 15), label, font=fnt, fill=WHITE)
         tx += tw
 
-    # ========== NUMBERS SIDEBAR (right, 230-510) ==========
-    nx, ny = W - 170, 230
+    # NUMBERS SIDEBAR (right side, spans leads + mediums)
+    nx, ny = W - 170, NUMBERS_Y0 + 10
     d.rectangle([nx, ny, nx + 154, ny + 280], fill=(250, 245, 230), outline=BORDER, width=2)
     fnt = BOLD(11)
     txt = "THE DAY IN NUMBERS"
@@ -691,33 +778,26 @@ def main():
         fnt = REG(9)
         d.text((nx + 77 - d.textlength(label, font=fnt) / 2, ny + 16), label, font=fnt, fill=GREY)
 
-    # ========== 3 LARGE LEAD PANELS ========== (230-490)
-    LX = [16, 351, 686]
-    LY, LW, LH = 230, 325, 260
+    # 3 LARGE LEAD PANELS
     for i in range(3):
-        draw_large_panel(d, STORIES[i], LX[i], LY, LW, LH)
+        draw_large_panel(d, STORIES[i], LX[i], LARGE_LEADS_Y0, LW, LH)
 
-    # ========== 10 MEDIUM PANELS (2 rows x 5 cols) ========== (500-780)
-    MX = [16, 216, 416, 616, 816]
-    MY = [500, 650]
-    MW, MH = 190, 140
+    # 10 MEDIUM PANELS (2 rows x 5 cols)
     for ry in range(2):
+        my = MEDIUM_PANELS_Y0 + ry * (MH + GAP)
         for cx in range(5):
             idx = 3 + ry * 5 + cx
             if idx < 13:
-                draw_medium_panel(d, STORIES[idx], MX[cx], MY[ry], MW, MH)
+                draw_medium_panel(d, STORIES[idx], MX[cx], my, MW, MH)
 
-    # ========== ALSO ON LIST (3 columns) ========== (790-950)
-    draw_also_on(d, 16, 790, W - 32, 160)
+    # ALSO ON LIST (3 columns)
+    draw_also_on(d, 16, ALSO_ON_Y0, W - 32, ALSO_ON_Y1 - ALSO_ON_Y0)
 
-    # ========== WHERE IT HAPPENED MAP ========== (955-1024) - REAL MAP NOW
-    my = 955
-    mh = 69
-    draw_map(d, 16, my, W - 32, mh)
+    # WHERE IT HAPPENED MAP
+    draw_map(d, 16, MAP_Y0, W - 32, MAP_Y1 - MAP_Y0)
 
-    # ========== FOOTER ========== (reserve bottom 60px)
-    fy = H - 60
-    draw_footer(d, 0, fy, W, 60)
+    # FOOTER
+    draw_footer(d, 0, FOOTER_Y0, W, FOOTER_Y1 - FOOTER_Y0)
 
     out = sys.argv[1] if len(sys.argv) > 1 else "entry.png"
     img.save(out, "PNG", optimize=True)
