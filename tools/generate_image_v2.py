@@ -515,15 +515,16 @@ def draw_medium_panel(draw, s, x, y, w, h):
         draw.text((x0c + 6, y + 11), label, font=tag, fill=fg)
         right = x0c - 5
 
-    # Pictogram (smaller, no overlay text)
-    pic_y, pic_h = y + 40, 70
+    # Pictogram (smaller, no overlay text) - REDUCED HEIGHT to leave room for headline
+    pic_y, pic_h = y + 40, 50
     if s["pic"] and s["pic"] in PICTOGRAMS:
         PICTOGRAMS[s["pic"]](draw, x + 8, pic_y, x + w - 8, pic_y + pic_h)
 
-    # Headline
+    # Headline - smaller font, more room
     hy = pic_y + pic_h + 6
-    hf = fit_font(draw, s["headline"], 13, 10, w - 16)
-    for line in wrap(draw, s["headline"], hf, w - 16)[:2]:
+    hf = fit_font(draw, s["headline"], 11, 9, w - 16)
+    lines = wrap(draw, s["headline"], hf, w - 16)[:2]
+    for line in lines:
         draw.text((x + 8, hy), line, font=hf, fill=INK)
         hy += hf.size + 2
 
@@ -567,6 +568,61 @@ def draw_also_on(draw, x, y, w, h):
             draw.rectangle([cx, ry, cx + 12, ry + 10], fill=rc)
             draw.text((cx + 16, ry), line, font=fnt, fill=INK)
             row_idx += 1
+
+
+def draw_map(draw, x, y, w, h):
+    """Draw world map with 13 pins."""
+    draw.rectangle([x, y, x + w, y + h], fill=(230, 235, 240), outline=BORDER, width=2)
+    fnt = BOLD(12)
+    txt = "WHERE IT HAPPENED"
+    draw.text((x + w / 2 - draw.textlength(txt, font=fnt) / 2, y + 8), txt, font=fnt, fill=NAVY)
+
+    ml, mt = x + 20, y + 28
+    mw, mh2 = w - 40, h - 36
+    # Continents as simple rectangles
+    draw.rectangle([ml + 10, mt + 4, ml + 80, mt + mh2 - 4], fill=(180, 200, 180))  # Americas
+    draw.rectangle([ml + 100, mt + 2, ml + 190, mt + mh2 - 2], fill=(180, 200, 180))  # Europe/Africa
+    draw.rectangle([ml + 210, mt + 2, ml + 380, mt + mh2 - 2], fill=(180, 200, 180))  # Asia
+    draw.rectangle([ml + 400, mt + 10, ml + 450, mt + 30], fill=(180, 200, 180))  # Oceania
+
+    # Pins (compact)
+    for px_rel, py_rel, num in PIN_POSITIONS:
+        px, py = ml + px_rel // 2, mt + py_rel // 2
+        draw.ellipse([px - 5, py - 5, px + 5, py + 5], fill=RED)
+        draw.ellipse([px - 3, py - 3, px + 3, py + 3], fill=WHITE)
+        fnt = BOLD(8)
+        t = str(num)
+        draw.text((px - draw.textlength(t, font=fnt) / 2, py - 6), t, font=fnt, fill=RED)
+
+
+def draw_footer(draw, x, y, w, h):
+    """Draw footer: DATE CHECK + LEFT OUT (wrapped) + HOW SURE + SOURCES."""
+    fy = y
+    # DATE CHECK
+    fnt = BOLD(10)
+    txt = "DATE CHECK - Every story above happened or was first reported on Friday 27 November 2026."
+    draw.text((x + w / 2 - draw.textlength(txt, font=fnt) / 2, fy), txt, font=fnt, fill=WHITE)
+
+    # LEFT OUT (wrapped to fit)
+    fy += 18
+    fnt = REG(8)
+    left_items = LEFT_OUT
+    # Split into two lines
+    line1 = "LEFT OUT: " + " | ".join(left_items[:3])
+    line2 = "         " + " | ".join(left_items[3:])
+    draw.text((x + 16, fy), line1, font=fnt, fill=GOLD)
+    draw.text((x + 16, fy + 11), line2, font=fnt, fill=GOLD)
+
+    # HOW SURE
+    fy += 26
+    fnt = REG(8)
+    how = "HOW SURE: " + " | ".join([f"{l}={d}" for l, d in HOW_SURE])
+    draw.text((x + 16, fy), how, font=fnt, fill=WHITE)
+
+    # SOURCES
+    fy += 14
+    sources = "Sources: Reuters, AP, AFP, BBC, Al Jazeera, Xinhua, Anadolu, EFE, CNA, NZEC, WHO, EU Council, CENTCOM, poweroutage.us, Bloomberg, Nikkei, ESA, Copernicus, WFP, FAO, SCC, Kenyan Judiciary, DRC Health Min., Uganda Health Min., Open Chronicle 27 Nov 2026 wire roundup. Scenes are drawn illustrations, not photographs."
+    draw.text((x + w / 2 - draw.textlength(sources, font=fnt) / 2, fy), sources, font=fnt, fill=GREY)
 
 
 def main():
@@ -654,52 +710,14 @@ def main():
     # ========== ALSO ON LIST (3 columns) ========== (790-950)
     draw_also_on(d, 16, 790, W - 32, 160)
 
-    # ========== WORLD MAP WITH PINS ========== (955-1024)
+    # ========== WHERE IT HAPPENED MAP ========== (955-1024) - REAL MAP NOW
     my = 955
     mh = 69
-    d.rectangle([16, my, W - 16, my + mh], fill=(230, 235, 240), outline=BORDER, width=2)
-    fnt = BOLD(11)
-    txt = "WHERE IT HAPPENED"
-    d.text((W / 2 - d.textlength(txt, font=fnt) / 2, my + 4), txt, font=fnt, fill=NAVY)
+    draw_map(d, 16, my, W - 32, mh)
 
-    ml, mt = 30, my + 20
-    mw, mh2 = W - 60, mh - 24
-    # Continents as simple rectangles
-    d.rectangle([ml + 10, mt + 4, ml + 80, mt + mh2 - 4], fill=(180, 200, 180))  # Americas
-    d.rectangle([ml + 100, mt + 2, ml + 190, mt + mh2 - 2], fill=(180, 200, 180))  # Europe/Africa
-    d.rectangle([ml + 210, mt + 2, ml + 380, mt + mh2 - 2], fill=(180, 200, 180))  # Asia
-    d.rectangle([ml + 400, mt + 10, ml + 450, mt + 30], fill=(180, 200, 180))  # Oceania
-
-    # Pins (compact)
-    for px_rel, py_rel, num in PIN_POSITIONS:
-        px, py = ml + px_rel // 2, mt + py_rel // 2
-        d.ellipse([px - 5, py - 5, px + 5, py + 5], fill=RED)
-        d.ellipse([px - 3, py - 3, px + 3, py + 3], fill=WHITE)
-        fnt = BOLD(8)
-        t = str(num)
-        d.text((px - d.textlength(t, font=fnt) / 2, py - 6), t, font=fnt, fill=RED)
-
-    # ========== DATE CHECK + LEFT OUT ========== (footer area, but we're tight)
-    # Put on the left side of the map area if space, else below map in a compact form
-    # Actually, let's put DATE CHECK + LEFT OUT + HOW SURE in the bottom strip
-    # We'll use the space below the map (but there's none), so integrate into map area or use bottom of ALSO ON
-    # Better: add a thin footer strip at bottom
-    fy = H - 40
-    d.rectangle([0, fy, W, H], fill=NAVY)
-    fnt = BOLD(10)
-    txt = "DATE CHECK - Every story above happened or was first reported on Friday 27 November 2026."
-    d.text((W / 2 - d.textlength(txt, font=fnt) / 2, fy + 3), txt, font=fnt, fill=WHITE)
-
-    # LEFT OUT + HOW SURE + SOURCES on a second line
-    fy2 = fy + 18
-    d.rectangle([0, fy2, W, H], fill=NAVY)
-    fnt = REG(8)
-    left = "LEFT OUT: " + " | ".join(LEFT_OUT)
-    d.text((16, fy2 + 2), left, font=fnt, fill=GOLD)
-    how = "HOW SURE: " + " | ".join([f"{l}={d}" for l, d in HOW_SURE])
-    d.text((16, fy2 + 12), how, font=fnt, fill=WHITE)
-    sources = "Sources: Reuters, AP, AFP, BBC, Al Jazeera, Xinhua, Anadolu, EFE, CNA, NZEC, WHO, EU Council, CENTCOM, poweroutage.us, Bloomberg, Nikkei, ESA, Copernicus, WFP, FAO, SCC, Kenyan Judiciary, DRC Health Min., Uganda Health Min., Open Chronicle 27 Nov 2026 wire roundup. Scenes are drawn illustrations, not photographs."
-    d.text((W / 2 - d.textlength(sources, font=fnt) / 2, fy2 + 22), sources, font=fnt, fill=GREY)
+    # ========== FOOTER ========== (reserve bottom 60px)
+    fy = H - 60
+    draw_footer(d, 0, fy, W, 60)
 
     out = sys.argv[1] if len(sys.argv) > 1 else "entry.png"
     img.save(out, "PNG", optimize=True)
